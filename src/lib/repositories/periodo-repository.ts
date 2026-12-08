@@ -48,15 +48,27 @@ export async function criarPeriodo(
         codigo: g.codigo, paiCodigo: g.pai_codigo, tipoContaId: g.tipo_conta_id, nome: g.nome,
       })),
     )
-    for (const g of ordenados) {
+    // Em lote (2 comandos, não 2 por grupo): com o banco remoto (~1s por ida e volta),
+    // o loop por grupo estourava o timeout padrão de 5s da transação interativa do Prisma.
+    // planejarCopiaGrupos segue filtrando órfãos; a ordem pai→filho deixa de importar
+    // porque o grupo_pai_id é ligado depois, num UPDATE só.
+    const codigos = ordenados.map((g) => g.codigo)
+    if (codigos.length) {
       await tx.$executeRaw`
         INSERT INTO conta_grupo (exercicio_id, codigo, grupo_pai_id, tipo_conta_id, nome, origem)
-        VALUES (${novoId}, ${g.codigo},
-          ${g.paiCodigo === null ? null : await (async () => {
-            const r = await tx.$queryRaw<{ id: bigint }[]>`SELECT id FROM conta_grupo WHERE exercicio_id = ${novoId} AND codigo = ${g.paiCodigo}`
-            return r[0].id
-          })()},
-          ${g.tipoContaId}, ${g.nome}, 'orcamento')`
+        SELECT ${novoId}, og.codigo, NULL, og.tipo_conta_id, og.nome, 'orcamento'
+        FROM conta_grupo og
+        WHERE og.exercicio_id = ${orig[0].id} AND og.origem = 'orcamento'
+          AND og.codigo::int = ANY(${codigos}::int[])`
+
+      await tx.$executeRaw`
+        UPDATE conta_grupo ng SET grupo_pai_id = np.id
+        FROM conta_grupo og
+        JOIN conta_grupo op ON op.id = og.grupo_pai_id
+        JOIN conta_grupo np ON np.exercicio_id = ${novoId} AND np.codigo = op.codigo
+        WHERE ng.exercicio_id = ${novoId}
+          AND og.exercicio_id = ${orig[0].id} AND og.origem = 'orcamento'
+          AND og.codigo = ng.codigo`
     }
 
     // Itens do plano (origem='orcamento'), join por código de grupo. Não copia Execução.
@@ -67,7 +79,7 @@ export async function criarPeriodo(
       JOIN conta_grupo og ON og.id = ci.grupo_id AND og.exercicio_id = ${orig[0].id}
       JOIN conta_grupo ng ON ng.exercicio_id = ${novoId} AND ng.codigo = og.codigo
       WHERE ci.origem = 'orcamento'`
-  })
+  }, { maxWait: 10_000, timeout: 60_000 })
 
   return { ano, status: "rascunho" }
 }
