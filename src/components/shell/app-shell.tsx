@@ -2,11 +2,10 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Calculator, FileText, LayoutDashboard, ListTodo, Home, Share2, ChevronLeft, ChevronRight, TrendingUp, Tags, type LucideIcon } from "lucide-react"
+import { Calculator, FileText, LayoutDashboard, ListTodo, Home, Funnel, FolderKanban, DollarSign, ChevronLeft, ChevronRight, TrendingUp, Tags, type LucideIcon } from "lucide-react"
 import { ThemeToggle } from "@/components/theme/theme-toggle"
 import { UserMenu } from "@/components/shell/user-menu"
 import { Logo } from "@/components/brand/logo"
-import { RobotIcon } from "@/components/shell/robot-icon"
 
 type UsuarioShell = { nome: string; email: string; perfil: "socio" | "admin" }
 
@@ -16,7 +15,8 @@ type ItemMenu = { href: string; label: string; icon: LucideIcon }
 // por isso âncora simples, não next/link, que prefixaria com o basePath daqui).
 const ITENS_HUB: ItemMenu[] = [
   { href: "/", label: "Início", icon: Home },
-  { href: "/post", label: "Redes Sociais", icon: Share2 },
+  { href: "/crm", label: "Funil de vendas", icon: Funnel },
+  { href: "/projetos", label: "Projetos", icon: FolderKanban },
 ]
 const ITENS_ADMIN: ItemMenu[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -142,7 +142,7 @@ export function AppShell({
               className="flex h-[38px] items-center gap-2.5 rounded-[10px] px-3 text-[13.5px] font-semibold"
               style={{ justifyContent: recolhido ? "center" : "flex-start", background: "rgb(var(--faint))", color: "rgb(var(--ink))" }}
             >
-              <Calculator size={18} strokeWidth={1.75} aria-hidden />
+              <DollarSign size={18} strokeWidth={1.75} aria-hidden />
               {!recolhido && "Financeiro"}
             </div>
             <div
@@ -174,15 +174,6 @@ export function AppShell({
               })}
             </div>
 
-            <a
-              href="/claude-code"
-              title={recolhido ? "Claude Code" : undefined}
-              className="relative flex h-[38px] items-center gap-2.5 rounded-[10px] px-3 text-[13.5px] font-medium text-muted"
-              style={{ justifyContent: recolhido ? "center" : "flex-start" }}
-            >
-              <RobotIcon width={21} height={13} />
-              {!recolhido && "Claude Code"}
-            </a>
           </nav>
         </aside>
         <main className="min-w-0 flex-1 p-4">{children}</main>
